@@ -1,0 +1,30 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+vo_env/
+.env
+*.mp4
+*.avi
+*.bag
+datasets/*
+!datasets/.gitkeep
+
+# ROS 2 colcon generated files
+/ros2_ws/build/
+/ros2_ws/install/
+/ros2_ws/log/
+
+# Python testing and tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+# Keep dataset documentation, but not raw dataset contents
+!datasets/README.md

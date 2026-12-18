@@ -67,8 +67,8 @@ class SyntheticRGBDPublisher(Node):
             )
 
         #self.timer = self.create_timer(0.1, self.publish_frame)
-        #self.timer = self.create_timer(1.0, self.publish_frame)
-        self.timer = self.create_timer(4.0, self.publish_frame)
+        self.timer = self.create_timer(1.0, self.publish_frame)
+        #self.timer = self.create_timer(4.0, self.publish_frame)
 
         self.get_logger().info(
             'Synthetic RGB-D publisher started'

@@ -1,6 +1,7 @@
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 
 from sensor_msgs.msg import Image, CameraInfo
 from cv_bridge import CvBridge
@@ -41,21 +42,21 @@ class OakdCameraNode(Node):
             Image,
             self.rgb_topic,
             self.rgb_callback,
-            10
+            qos_profile_sensor_data
         )
 
         self.depth_sub = self.create_subscription(
             Image,
             self.depth_topic,
             self.depth_callback,
-            10
+            qos_profile_sensor_data
         )
 
         self.info_sub = self.create_subscription(
             CameraInfo,
             self.camera_info_topic,
             self.info_callback,
-            10
+            qos_profile_sensor_data
         )
 
         self.status_timer = self.create_timer(

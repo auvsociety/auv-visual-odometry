@@ -1,36 +1,31 @@
 # Current status and next steps
 
-## Completed or implemented
+## Completed (software-only OAK-D RGB-D VO milestone)
 
-- Initial monocular camera/video exploration and supporting scripts are present in the repository; exact individual behavior still requires source-level catalogue review.
-- KITTI sequence 2 loader and stereo VO experiments have been completed to a level the project owner considers sufficient.
-- ORB stereo route and SGBM comparison have recorded metrics in `testing_and_results.md`.
-- Reusable OAK-D RGB-D modules exist: calibration, depth conversion, temporal feature tracking, RGB-D correspondence generation, PnP pose estimation and pose accumulation.
-- The ROS 2 Python package `oakd_vo` exists and has built successfully with colcon.
-- Camera diagnostic and main Visual Odometry executables are registered.
-- A synthetic RGB-D ROS publisher exists.
-- Individual synthetic algorithm tests have previously been exercised.
+- Initial monocular camera/video experiments preserved under `camera/`, `features/`, `motion/`, `odometry/`, and `visualization/`.
+- KITTI sequence 2 loader and stereo VO benchmarks (ORB stereo and SGBM comparison) completed and documented in `testing_and_results.md`.
+- Reusable OAK-D RGB-D modules audited and verified: `calibration.py`, `depth_processor.py`, `feature_tracker.py`, `rgbd_correspondences.py`, `pose_estimator.py`, and `trajectory.py` (no duplicate CV implementations inside `visual_odometry_node.py`).
+- Diagnosed and resolved the WSL2 ROS 2 RGB-D message-delivery issue (caused by default FastDDS SHM/UDP transport limits and WSL2 `212992` B kernel socket buffers, not a bug in `visual_odometry_node.py` or `ApproximateTimeSynchronizer`).
+- Completed full 50-frame end-to-end synthetic RGB-D VO run at 1.0 Hz with 50/50 frames received, live `/visual_odometry/pose` and `/visual_odometry/path` verified, and `odom -> oak_rgb_camera_optical_frame` TF verified via `tf2_echo`.
+- Fixed `oakd_camera_node.py` (`camera_diagnostic`) subscriptions from default `RELIABLE` depth `10` to `qos_profile_sensor_data` to match `BEST_EFFORT` sensor streams.
+- Aligned `setup.py` package description with `package.xml` and rebuilt cleanly with `colcon build --symlink-install`.
+- Added reproducible test suite `tests/test_oakd_vo_pipeline.py` (7/7 tests passing in 0.709 s).
+- Checked `.gitignore` hygiene patterns (`*.save`, Windows metadata sidecars) and stray backup cleanup (`odometry/visual_odometry.py.save`), and refreshed `README.md`, `docs/oakd_rgbd_guide.md`, `docs/testing_and_results.md`, and this file.
 
-## Main unfinished software blocker
+## Known minor items (non-blocking)
 
-Reliable RGB/depth message delivery and execution of synchronized callbacks in `visual_odometry_node.py` have not been demonstrated. Prior outputs show either a first pair only after a long delay or no received image pair, while `ros2 topic hz` monitors observed irregular rates. The root cause remains unknown.
+- Run a brief runtime sanity check of `camera_diagnostic` after the QoS fix against `synthetic_rgbd_publisher.py`.
+- `visual_odometry_node.py` appends every pose indefinitely to `self.path_msg.poses`; monitor/bound path length later if running very long missions.
+- Add a small offline `/visual_odometry/path` (or `ros2 bag`) exporter feeding `visualization/trajectory_plot.py` once physical camera runs are recorded.
+- Optionally review tracked KITTI `.npy`/`.npz`/`.png` artifacts for size/organization if the repository grows.
+- Optionally audit `docs/script_catalog.md` against monocular source contents when needed.
 
-## Required order of work
+## Next phase (requires physical OAK-D at college)
 
-1. **Trace ROS message path without speculative edits.** Establish whether the publisher generated each frame, whether RGB and depth independently reach the VO process, whether message_filters pairs them, and whether `rgbd_callback` executes. Examine publisher QoS, subscription QoS, timestamps, graph, middleware/domain settings, CPU scheduling and executor/callback behavior only as evidence suggests.
-2. **Complete a synthetic end-to-end VO run.** Verify multiple consecutive pairs, tracking, valid depth, 3D–2D correspondences, PnP success/inliers, reprojection RMSE, pose accumulation, `/visual_odometry/path`, `/visual_odometry/pose` and TF.
-3. **Consolidate final tests.** Inspect `tests/` and ROS package tests first. Add an integration test only if an equivalent does not already exist. Avoid adding diagnostic scripts that duplicate one-off checks.
-4. **Final source/configuration audit.** Verify launch file, driver config, topic names, encoding/units, alignment, rectification assumptions, CameraInfo, frame IDs, package metadata, installation and documentation.
-5. **Document software milestone.** Record exact command lines, tested behavior and unresolved hardware-only assumptions.
+Follow the hardware checklist in [`docs/oakd_rgbd_guide.md`](oakd_rgbd_guide.md) (Section 9): verify `depthai_ros_driver_v3` launch/YAML compatibility, real topics/QoS, encodings, RGB rectification and distortion handling, depth alignment, frame IDs/TF ownership, metric accuracy in air, and underwater housing calibration.
 
 ## Outside current scope
 
-- Physical OAK-D testing (deferred until college access).
-- Underwater camera/housing calibration and metric accuracy validation.
-- Mapping, loop closure, pose-graph optimization and complete SLAM.
-- Further KITTI optimization absent a proven defect.
-- Replacing or duplicating existing reusable RGB-D modules.
-
-## Completion criterion for software-only OAK-D VO
-
-The software milestone is complete when the existing ROS package reliably processes multiple consecutive synchronized synthetic RGB-D pairs, produces valid frame-to-frame PnP estimates and accumulated poses, publishes the documented ROS outputs and TF, and has reproducible build/run/test documentation. This milestone does not imply physical camera or underwater validation.
+- Mapping, loop closure, pose-graph optimization, and full SLAM.
+- Further KITTI tuning without a specific defect.
+- Replacing or duplicating the existing reusable RGB-D modules.

@@ -31,7 +31,7 @@ setup(
     zip_safe=True,
     maintainer='mayank',
     maintainer_email='mayankkhatwani007@gmail.com',
-    description='Stereo RGB-D visual odometry integration for OAK-D cameras',
+    description='RGB-D visual odometry integration for OAK-D cameras',
     license='MIT',
     tests_require=['pytest'],
     entry_points={

@@ -28,3 +28,10 @@ Thumbs.db
 
 # Keep dataset documentation, but not raw dataset contents
 !datasets/README.md
+
+# Editor backup files
+*.save
+# Windows NTFS alternate data stream metadata
+*:Zone.Identifier
+# Windows NTFS metadata streams
+*:{*}

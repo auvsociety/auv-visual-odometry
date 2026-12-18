@@ -2,66 +2,22 @@
 
 **Repository:** [`auvsociety/auv-visual-odometry`](https://github.com/auvsociety/auv-visual-odometry)
 **Current target:** OAK-D RGB-D Visual Odometry with ROS 2 Humble
-**Development platform:** Ubuntu 22.04 on WSL2, Python 3.10, OpenCV 4.5.4
+**Development platform:** Ubuntu 22.04 (WSL2), Python 3.10.12, OpenCV 4.5.4, NumPy 1.21.5
 
-This repository preserves the development of the AUV Society Visual Odometry project from initial monocular camera/video experiments, through stereo Visual Odometry experiments using KITTI, to the current OAK-D RGB-D ROS 2 integration.
+This repository preserves the progression of the AUV Society Visual Odometry project from initial monocular camera/video experiments, through KITTI stereo Visual Odometry validation, to the OAK-D RGB-D ROS 2 Humble integration.
 
-> **Current status:** KITTI stereo VO development and evaluation are considered sufficiently validated for the current stage. The reusable RGB-D algorithm modules have been implemented and individually tested. The OAK-D ROS 2 package builds. The remaining software blocker is reliable RGB/depth message delivery and synchronized callback execution during synthetic end-to-end testing. Physical OAK-D and underwater validation are deferred until hardware access is available at college. This repository currently contains Visual Odometry work, not a completed SLAM system.
+> **Current status:** The **software-only OAK-D RGB-D Visual Odometry milestone is complete** under controlled synthetic testing (50/50 frames received and processed with CycloneDDS + loopback + raised UDP buffers on WSL2; live `/visual_odometry/pose`, `/visual_odometry/path`, and TF verified; 7/7 tests passing in `tests/test_oakd_vo_pipeline.py`). Physical OAK-D validation and underwater optical calibration are pending campus hardware access. Full SLAM (mapping, loop closure, pose-graph optimization) is out of scope for this milestone.
 
-## Start here
+## Quick start (clone, build, test)
 
-Read these documents first:
-
-1. [`docs/project_overview_addendum.md`](docs/project_overview_addendum.md) — project objective, scope and architecture.
-2. [`docs/development_history.md`](docs/development_history.md) — progression from monocular work to KITTI and OAK-D.
-3. [`docs/script_catalog.md`](docs/script_catalog.md) — inventory of scripts in every project folder, including `features/`, `motion/`, `odometry/`, `evaluation/`, `visualization/`, `tests/` and the ROS 2 package.
-4. [`docs/oakd_rgbd_guide.md`](docs/oakd_rgbd_guide.md) — ROS 2 package layout, dependencies, topics, build and run procedures.
-5. [`docs/testing_and_results.md`](docs/testing_and_results.md) — completed tests, KITTI metrics and current integration observations.
-6. [`docs/current_status_and_next_steps.md`](docs/current_status_and_next_steps.md) — confirmed pending work and out-of-scope items.
-7. [`AGENTS.md`](AGENTS.md) — instructions for AI coding assistants and human contributors.
-
-## Repository layout
-
-```text
-.
-├── README.md
-├── AGENTS.md
-├── .gitignore
-├── requirements.txt
-├── camera/                         # initial camera and video experiments
-├── config/oakd/                    # OAK-D RGB-D driver configuration
-├── datasets/                       # local datasets; raw data is not committed by default
-├── docs/                           # project history, architecture, script catalogue and guides
-├── evaluation/                     # evaluation and diagnostics for VO experiments
-├── features/                       # feature detection, matching and tracking
-├── motion/                         # camera geometry, depth, motion and pose estimation
-├── odometry/                       # monocular/stereo VO pipelines and data handling
-├── ros2_ws/src/oakd_vo/            # OAK-D RGB-D ROS 2 package
-├── tests/                          # dataset checks and synthetic RGB-D publisher
-└── visualization/                  # trajectories, KITTI comparisons and point clouds
-```
-
-The detailed catalogue lists each currently inventoried script. The role summaries are based on filenames and project history until the implementation of each file has been source-audited; source code is authoritative.
-
-## Environment
-
-Known development environment:
-
-- Windows host with WSL2
-- Ubuntu 22.04
-- ROS 2 Humble
-- Python 3.10.12
-- OpenCV 4.5.4
-- NumPy 1.21.5
-
-Install root Python dependencies where appropriate:
+### 1. Root Python dependencies
 
 ```bash
 cd ~/projects/visual-odometry
 python3 -m pip install -r requirements.txt
 ```
 
-Build the ROS 2 package:
+### 2. Build the ROS 2 package
 
 ```bash
 cd ~/projects/visual-odometry/ros2_ws
@@ -70,22 +26,51 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-Run the package executables:
-
-```bash
-ros2 run oakd_vo camera_diagnostic
-ros2 run oakd_vo visual_odometry
-```
-
-For synthetic ROS RGB-D input, use a separate terminal:
+### 3. Run the automated RGB-D pipeline tests (no camera needed)
 
 ```bash
 cd ~/projects/visual-odometry
 source /opt/ros/humble/setup.bash
+source ros2_ws/install/setup.bash
+python3 tests/test_oakd_vo_pipeline.py
+```
+
+### 4. Run end-to-end synthetic RGB-D VO
+
+On WSL2, install CycloneDDS once (`sudo apt install -y ros-humble-rmw-cyclonedds-cpp`), raise UDP socket buffers (see [`docs/oakd_rgbd_guide.md`](docs/oakd_rgbd_guide.md)), and run both nodes with `ROS_LOCALHOST_ONLY=1` and `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`:
+
+**Terminal A — VO node**
+
+```bash
+sudo sysctl -w net.core.rmem_max=26214400 net.core.rmem_default=26214400 \
+  net.core.wmem_max=26214400 net.core.wmem_default=26214400 \
+  net.core.netdev_max_backlog=5000
+
+cd ~/projects/visual-odometry/ros2_ws
+export ROS_LOCALHOST_ONLY=1
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 run oakd_vo visual_odometry
+```
+
+**Terminal B — synthetic RGB-D publisher (1.0 Hz, 50 frames)**
+
+```bash
+cd ~/projects/visual-odometry
+export ROS_LOCALHOST_ONLY=1
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+source /opt/ros/humble/setup.bash
 python3 tests/synthetic_rgbd_publisher.py
 ```
 
-Do not run the synthetic publisher and physical OAK-D driver simultaneously on the same topics.
+**Diagnostic node (optional)**
+
+```bash
+ros2 run oakd_vo camera_diagnostic
+```
+
+Do not run the synthetic publisher and the physical OAK-D driver simultaneously on the same topics.
 
 ## Default OAK-D topics
 
@@ -96,15 +81,44 @@ Do not run the synthetic publisher and physical OAK-D driver simultaneously on t
 | RGB CameraInfo | `/oak/rgb/camera_info` |
 | Estimated path | `/visual_odometry/path` |
 | Estimated pose | `/visual_odometry/pose` |
+| TF transform | `odom` → camera frame (`oak_rgb_camera_optical_frame` in synthetic test) |
 
-The current implementation assumes rectified RGB and depth aligned to RGB. Verify image geometry, encoding, units, CameraInfo, timestamps and frame IDs on physical hardware before relying on metric results.
+The implementation assumes rectified RGB images and depth aligned to RGB. Verify driver topics, encoding, units, calibration, timestamps, and frame IDs on physical hardware before relying on metric results.
 
-## Data and publication policy
+## Start here (documentation)
 
-The local development tree includes approximately 25 MB of KITTI sequence data and a 72 MB laptop video, plus Windows metadata sidecars. Do not publish these automatically. Check dataset redistribution rights and the AUV Society's data policy first. Prefer documenting how to obtain datasets separately. Generated ROS `build/`, `install/`, `log/`, Python caches and local environment files must not be committed.
+1. [`docs/oakd_rgbd_guide.md`](docs/oakd_rgbd_guide.md) — ROS 2 package layout, WSL2 DDS tuning, run commands, and college hardware checklist.
+2. [`docs/current_status_and_next_steps.md`](docs/current_status_and_next_steps.md) — completed software milestone and next physical-hardware tasks.
+3. [`docs/testing_and_results.md`](docs/testing_and_results.md) — KITTI metrics, WSL2 DDS root-cause diagnosis, 50-frame synthetic VO results, and pipeline test results.
+4. [`docs/project_overview_addendum.md`](docs/project_overview_addendum.md) — project objective, scope, and architecture.
+5. [`docs/development_history.md`](docs/development_history.md) — progression from monocular work to KITTI and OAK-D.
+6. [`docs/script_catalog.md`](docs/script_catalog.md) — inventory of scripts across project folders.
+7. [`AGENTS.md`](AGENTS.md) — guidelines for contributors and AI assistants.
 
-Small `.npy`, `.npz` and `.png` experiment artifacts should be reviewed for size, provenance and usefulness before inclusion. Preserve the recorded evaluation results in documentation even if large generated artifacts are excluded.
+## Repository layout
 
-## Scope boundary
+```text
+.
+├── README.md
+├── AGENTS.md
+├── .gitignore
+├── requirements.txt
+├── camera/                         # initial monocular camera/video experiments
+├── config/oakd/                    # reference copy of OAK-D RGB-D driver config
+├── datasets/                       # local datasets (raw data ignored by git)
+├── docs/                           # history, ROS 2 guide, results, status
+├── evaluation/                     # KITTI evaluation scripts and saved runs
+├── features/                       # monocular & KITTI feature detection/matching
+├── motion/                         # monocular & KITTI geometry/depth/PnP modules
+├── odometry/                       # monocular & KITTI stereo VO pipelines
+├── ros2_ws/src/oakd_vo/            # OAK-D RGB-D ROS 2 Humble package
+├── tests/                          # KITTI checks, synthetic publisher, OAK-D pipeline test
+└── visualization/                  # 2D/3D trajectory and KITTI plotting helpers
+```
 
-The present milestone is Visual Odometry. Mapping, loop closure, pose-graph optimization and a full SLAM system are future work. Physical camera validation and underwater calibration are deferred until the developer has access to the OAK-D at college.
+Note: `ros2_ws/src/oakd_vo/config/oakd_rgbd.yaml` is the copy loaded by `oakd_rgbd.launch.py` (`config/oakd/oakd_rgbd.yaml` is kept identical as a top-level reference). Root `depth_processor.py` is a historical placeholder; active code lives in `ros2_ws/src/oakd_vo/oakd_vo/depth_processor.py`.
+
+## Data and scope policy
+
+- Raw datasets (`datasets/*` except `README.md`/`.gitkeep`), videos (`*.mp4`, `*.avi`), ROS bags (`*.bag`), ROS build artifacts (`build/`, `install/`, `log/`), editor backups (`*.save`), and Windows metadata sidecars are excluded via `.gitignore`.
+- Current milestone scope is **Visual Odometry only**. Mapping, loop closure, pose-graph optimization, and full SLAM belong to a later stage.

@@ -1,113 +1,47 @@
-# OAK-D RGB-D Visual Odometry — ROS 2 guide
+# AUV Society — OAK-D Visual Odometry
 
-## 1. Architecture
+**Repository:** [`auvsociety/auv-visual-odometry`](https://github.com/auvsociety/auv-visual-odometry)  
+**Primary target:** OAK-D RGB-D Visual Odometry on ROS 2 Humble  
+**Supported dev environments:** Native Ubuntu 22.04 (Dual-Boot / onboard AUV PC) and Ubuntu 22.04 on WSL2  
+**Recorded versions:** Python 3.10.12, OpenCV 4.5.4, NumPy 1.21.5
 
-The target OAK-D pipeline is RGB-D rather than host-side Stereo SGBM. The OAK-D driver publishes RGB and stereo-derived depth. The VO node tracks RGB features, samples the aligned depth map to build 3D-to-2D correspondences, estimates frame-to-frame motion with PnP/RANSAC (EPNP + optional LM refinement), accumulates camera-to-world poses, and publishes ROS 2 odometry outputs.
+This repository implements the AUV Society's **OAK-D RGB-D Visual Odometry** pipeline in ROS 2 Humble (`ros2_ws/src/oakd_vo/`). Earlier monocular camera experiments and KITTI stereo benchmarks are preserved in the repo for background and validation, with their saved outputs grouped under `evaluation/artifacts/`.
 
-Core reusable modules (`ros2_ws/src/oakd_vo/oakd_vo/`):
+> **Current status:** The **software-only OAK-D RGB-D Visual Odometry milestone is complete** under controlled synthetic testing (50/50 frames delivered and processed at 1.0 Hz, live `/visual_odometry/pose`, `/visual_odometry/path`, and TF verified, and 7/7 tests passing in `tests/test_oakd_vo_pipeline.py`). Physical OAK-D validation and underwater optical calibration are pending campus hardware access. Full SLAM (mapping, loop closure, pose-graph optimization) is out of scope for this milestone.
 
-- `calibration.py` — `CameraIntrinsics` dataclass, `from_camera_info()`, pinhole back-projection
-- `depth_processor.py` — `16UC1` (mm → m) and `32FC1` (m) conversion, invalid → `NaN`, median patch sampling
-- `feature_tracker.py` — `ORBFeatureTracker` (2000 features, BF Hamming, 0.75 ratio test)
-- `rgbd_correspondences.py` — `generate_rgbd_correspondences()` (previous depth + current 2D pixels)
-- `pose_estimator.py` — `RGBDPoseEstimator` (`P_current = R @ P_previous + t`, camera centre `-R.T @ t`)
-- `trajectory.py` — `PoseAccumulator` (`T_world_curr = T_world_prev @ inv(T_curr_prev)`)
+---
 
-ROS 2 integration (`ros2_ws/src/oakd_vo/`):
+## OAK-D ROS 2 Quick Start
 
-- `oakd_vo/visual_odometry_node.py` — executable `visual_odometry`
-- `oakd_vo/oakd_camera_node.py` — executable `camera_diagnostic` (QoS set to `qos_profile_sensor_data`)
-- `launch/oakd_rgbd.launch.py` — launches `depthai_ros_driver_v3` using the package YAML config
-- `config/oakd_rgbd.yaml` — driver configuration loaded at launch
+Replace `~/projects/visual-odometry` below with the path where you cloned the repo.
 
-## 2. Environments and dependencies
-
-Supported development setups:
-
-- **Native Ubuntu 22.04 (Dual-Boot / onboard AUV PC):** Recommended team setup. Uses standard ROS 2 Humble commands.
-- **Windows + WSL2 Ubuntu 22.04:** Supported with the CycloneDDS + loopback + kernel UDP buffer setup in Section 6B.
-
-`package.xml` declares `rclpy`, `sensor_msgs`, `cv_bridge`, `message_filters`, `geometry_msgs`, `nav_msgs`, `std_msgs`, `tf2_ros`, `launch`, `launch_ros`, `python3-numpy`, and `python3-opencv`. Physical camera launch also uses `depthai_ros_driver_v3`.
-
-Recorded library versions: ROS 2 Humble, Python 3.10.12, OpenCV 4.5.4, NumPy 1.21.5.
-
-## 3. Topics, QoS, and parameters
-
-Default subscriptions (all use `qos_profile_sensor_data`, i.e., `BEST_EFFORT`/`VOLATILE`):
-
-| Input | Topic |
-|---|---|
-| RGB | `/oak/rgb/image_raw` |
-| Depth | `/oak/stereo/image_raw` |
-| CameraInfo | `/oak/rgb/camera_info` |
-
-Outputs:
-
-| Output | Topic / Frame |
-|---|---|
-| Path | `/visual_odometry/path` (`nav_msgs/Path`, frame `odom`) |
-| Pose | `/visual_odometry/pose` (`geometry_msgs/PoseStamped`, frame `odom`) |
-| TF | `odom` → camera frame (`msg.header.frame_id`, fallback `camera_link`) |
-
-VO parameters:
-
-- `rgb_topic` (default `/oak/rgb/image_raw`)
-- `depth_topic` (default `/oak/stereo/image_raw`)
-- `camera_info_topic` (default `/oak/rgb/camera_info`)
-- `sync_slop` (default `0.03` s; `ApproximateTimeSynchronizer` queue size `10`)
-- `min_depth` (default `0.1` m)
-- `max_depth` (default `20.0` m)
-- `min_correspondences` (default `20`)
-
-Note on QoS compatibility: `oakd_camera_node.py` previously used integer queue depth `10` (`RELIABLE`), which silently fails to match `BEST_EFFORT` sensor publishers. It was updated to `qos_profile_sensor_data` (built cleanly; runtime check pending).
-
-## 4. Driver configuration
-
-Both copies (`config/oakd/oakd_rgbd.yaml` and `ros2_ws/src/oakd_vo/config/oakd_rgbd.yaml`) are identical. `oakd_rgbd.launch.py` loads `ros2_ws/src/oakd_vo/config/oakd_rgbd.yaml`:
-
-```yaml
-/oak:
-  ros__parameters:
-    pipeline_gen:
-      i_nn_type: none
-      i_enable_rgbd: true
-      i_pipeline_type: rgbd
-    rgb:
-      i_publish_topic: true
-    stereo:
-      i_depth_preset: DEFAULT
-      i_aligned: true
-      i_output_disparity: false
-    rgbd:
-      i_publish_topic: true
-      i_run_sync_on_host: true
-```
-
-Validate all parameter names and values against the installed `depthai_ros_driver_v3` version on physical OAK-D hardware.
-
-## 5. Build and automated pipeline test (all platforms)
-
-Replace `~/projects/visual-odometry` with your local clone path:
+### 1. Build the `oakd_vo` package (all platforms)
 
 ```bash
 cd ~/projects/visual-odometry/ros2_ws
 source /opt/ros/humble/setup.bash
 colcon build --symlink-install
 source install/setup.bash
+```
 
+*(Install root Python packages with `python3 -m pip install -r requirements.txt` only if you also plan to run the standalone KITTI/plotting scripts; `oakd_vo` itself uses `python3-numpy` and `python3-opencv`.)*
+
+### 2. Run the automated pipeline tests (no camera required, all platforms)
+
+```bash
 cd ~/projects/visual-odometry
+source /opt/ros/humble/setup.bash
+source ros2_ws/install/setup.bash
 python3 tests/test_oakd_vo_pipeline.py
 ```
 
-`tests/test_oakd_vo_pipeline.py` runs 7 unit and 10-frame synthetic checks (requires ROS sourced because `calibration.py` imports `sensor_msgs.msg.CameraInfo`).
+### 3. Run the synthetic RGB-D integration test
 
-## 6. Running the synthetic RGB-D integration test
+Choose the block matching your system. Do **not** run the synthetic publisher and physical OAK-D driver at the same time.
 
-`tests/synthetic_rgbd_publisher.py` publishes 50 synthetic 640×480 frames at `1.0` Hz (`fx=fy=500`, `cx=320`, `cy=240`, constant 5 m `16UC1` depth, nominal `+0.05 m/frame` along X, frame `oak_rgb_camera_optical_frame`).
+#### Option A — Native Ubuntu 22.04 (Dual-Boot / standard Linux)
 
-Do not run the synthetic publisher and the physical OAK-D driver simultaneously on the same topics.
-
-### 6A. Native Ubuntu 22.04 (Dual-Boot)
+Dual-boot Ubuntu generally works with standard ROS 2 commands and does not usually need the WSL2 loopback or socket workarounds.
 
 **Terminal A — VO node**
 
@@ -118,7 +52,7 @@ source install/setup.bash
 ros2 run oakd_vo visual_odometry
 ```
 
-**Terminal B — synthetic publisher**
+**Terminal B — synthetic RGB-D publisher (1.0 Hz, 50 frames)**
 
 ```bash
 cd ~/projects/visual-odometry
@@ -126,32 +60,23 @@ source /opt/ros/humble/setup.bash
 python3 tests/synthetic_rgbd_publisher.py
 ```
 
-**Terminal C — inspect live outputs & TF**
+**Optional diagnostic node (instead of or alongside VO)**
 
 ```bash
-source /opt/ros/humble/setup.bash
-ros2 topic echo /visual_odometry/pose --once
-ros2 topic echo /visual_odometry/path --once --no-arr
-timeout 5 ros2 run tf2_ros tf2_echo odom oak_rgb_camera_optical_frame
+ros2 run oakd_vo camera_diagnostic
 ```
 
-*(Native Ubuntu typically delivers large local image topics directly over shared memory without extra flags. If you ever observe dropped image frames on high-bandwidth camera streams, applying CycloneDDS and the raised `sysctl` UDP buffers from Section 6B is a standard Linux troubleshooting step.)*
+*(If uncompressed image topics ever drop frames on native Ubuntu, see the CycloneDDS + UDP buffer troubleshooting note in [`docs/oakd_rgbd_guide.md`](docs/oakd_rgbd_guide.md).)*
 
-### 6B. WSL2 (Ubuntu 22.04 on Windows)
+#### Option B — WSL2 (Ubuntu 22.04 on Windows)
 
-During testing on WSL2, uncompressed 640×480 images (~921 KB BGR RGB, ~614 KB `16UC1` depth) dropped heavily under default ROS 2 Humble settings:
-
-- Linux defaulted `net.core.rmem_max` / `wmem_max` to `212992` bytes (~208 KB), smaller than one image frame.
-- FastDDS (`rmw_fastrtps_cpp`) uses a small default shared-memory segment and fragmented UDP bursts over WSL2's `eth0` (1500 B MTU).
-- Combining `rmw_cyclonedds_cpp` + `ROS_LOCALHOST_ONLY=1` (loopback `lo`, 65536 B MTU) + raised UDP buffers (`26214400` bytes) and `netdev_max_backlog=5000` achieved 50/50 frame delivery at 1.0 Hz.
-
-Install CycloneDDS once:
+WSL2's virtual network interface and default `212992` B kernel socket buffer caused heavy RGB-D frame drops under default FastDDS during testing. Install CycloneDDS once:
 
 ```bash
 sudo apt update && sudo apt install -y ros-humble-rmw-cyclonedds-cpp
 ```
 
-Apply kernel buffers per WSL2 session (WSL2 usually resets `sysctl -w` after restart):
+Raise kernel UDP buffers in each WSL2 session (WSL2 usually resets `sysctl -w` on restart; see [`docs/oakd_rgbd_guide.md`](docs/oakd_rgbd_guide.md) to persist them):
 
 ```bash
 sudo sysctl -w \
@@ -162,9 +87,7 @@ sudo sysctl -w \
   net.core.netdev_max_backlog=5000
 ```
 
-To persist across WSL2 restarts, place those five `key=value` pairs in `/etc/sysctl.d/99-ros2-dds.conf` and run `sudo sysctl --system`.
-
-Run each terminal with `ROS_LOCALHOST_ONLY=1` and `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`:
+Then run both nodes with `ROS_LOCALHOST_ONLY=1` and `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`:
 
 **Terminal A — VO node**
 
@@ -177,7 +100,7 @@ source install/setup.bash
 ros2 run oakd_vo visual_odometry
 ```
 
-**Terminal B — synthetic publisher**
+**Terminal B — synthetic RGB-D publisher (1.0 Hz, 50 frames)**
 
 ```bash
 cd ~/projects/visual-odometry
@@ -187,37 +110,70 @@ source /opt/ros/humble/setup.bash
 python3 tests/synthetic_rgbd_publisher.py
 ```
 
-**Terminal C — inspect live outputs & TF**
+### 4. Physical OAK-D launch (college hardware testing)
 
 ```bash
-export ROS_LOCALHOST_ONLY=1
-export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+cd ~/projects/visual-odometry/ros2_ws
 source /opt/ros/humble/setup.bash
-ros2 topic echo /visual_odometry/pose --once
-ros2 topic echo /visual_odometry/path --once --no-arr
-timeout 5 ros2 run tf2_ros tf2_echo odom oak_rgb_camera_optical_frame
+source install/setup.bash
+ros2 launch oakd_vo oakd_rgbd.launch.py
 ```
 
-Note: `ROS_LOCALHOST_ONLY=1` limits DDS discovery to one machine; unset it when viewing topics or RViz2 from a second laptop on the AUV network.
+In a second sourced terminal, verify streams with `ros2 run oakd_vo camera_diagnostic` before running `ros2 run oakd_vo visual_odometry`. Leave `ROS_LOCALHOST_ONLY` unset when viewing topics or RViz2 from a second laptop on the AUV network.
 
-## 7. Visualization
+---
 
-- **Live:** Open RViz2, add a `Path` display for `/visual_odometry/path` (and optional `Pose` / `TF` displays), and set Fixed Frame to `odom`.
-- **Offline (later):** Record real hardware runs with `ros2 bag record /visual_odometry/path /visual_odometry/pose` and plot exported `(N, 3)` NumPy trajectories using `visualization/trajectory_plot.py`.
+## Default OAK-D Topics
 
-## 8. What synthetic testing does not prove
+| Purpose | Topic / Frame |
+|---|---|
+| RGB image | `/oak/rgb/image_raw` |
+| Depth image | `/oak/stereo/image_raw` |
+| RGB CameraInfo | `/oak/rgb/camera_info` |
+| Estimated path | `/visual_odometry/path` |
+| Estimated pose | `/visual_odometry/pose` |
+| TF transform | `odom` → camera frame (`oak_rgb_camera_optical_frame` in synthetic test) |
 
-The synthetic scene is a textured plane at constant depth (5 m). It does not reproduce real 3D geometry, stereo depth noise, auto-exposure, motion blur, water turbidity/backscatter, housing refraction, or physical OAK-D calibration.
+The node assumes rectified RGB images and depth aligned to RGB. Verify driver topic names, encoding, units, calibration, timestamps, and frame IDs on the physical camera before relying on metric results.
 
-## 9. Physical OAK-D checklist for college validation
+---
 
-When hardware is available:
+## Documentation Guide
 
-- Launch the driver with `ros2 launch oakd_vo oakd_rgbd.launch.py` and confirm `depthai_ros_driver_v3` version and launch arguments.
-- Confirm parameters in `ros2_ws/src/oakd_vo/config/oakd_rgbd.yaml` are accepted without warnings.
-- Run `ros2 run oakd_vo camera_diagnostic` and verify live RGB, depth, and `CameraInfo` topic names and QoS (`ros2 topic info --verbose`).
-- Verify image dimensions, encodings (`bgr8`, `16UC1` or `32FC1`), depth units, and alignment to RGB.
-- Verify RGB rectification and distortion model (`CameraInfo.d` vs. zero-distortion assumption in `visual_odometry_node.py`).
-- Verify timestamp synchronization skew and optical frame IDs / TF tree (check `oakd_vo` `odom -> camera` TF does not conflict with driver/robot TF).
-- Check depth validity and metric accuracy across the target working range.
-- Perform camera calibration with the underwater housing and water interface before trusting underwater metric scale.
+1. [`docs/oakd_rgbd_guide.md`](docs/oakd_rgbd_guide.md) — OAK-D ROS 2 architecture, topics/QoS, Dual-Boot vs. WSL2 run guides, and college hardware checklist.
+2. [`docs/current_status_and_next_steps.md`](docs/current_status_and_next_steps.md) — completed software milestone and next hardware tasks.
+3. [`docs/testing_and_results.md`](docs/testing_and_results.md) — automated tests, 50-frame synthetic VO results, WSL2 transport diagnosis, and KITTI baselines.
+4. [`docs/project_overview_addendum.md`](docs/project_overview_addendum.md) — project objective, architecture, and supported environments.
+5. [`docs/development_history.md`](docs/development_history.md) — progression from monocular prototypes to KITTI validation and OAK-D.
+6. [`docs/script_catalog.md`](docs/script_catalog.md) — inventory of scripts across project folders.
+
+---
+
+## Repository Layout
+
+```text
+.
+├── README.md
+├── .gitignore
+├── requirements.txt
+├── ros2_ws/src/oakd_vo/            # PRIMARY: OAK-D RGB-D ROS 2 Humble package
+├── config/oakd/                    # Reference copy of OAK-D RGB-D driver config
+├── tests/                          # OAK-D pipeline test, synthetic publisher, KITTI loader checks
+├── docs/                           # Guides, test results, status, and history
+├── visualization/                  # 2D/3D trajectory and KITTI plotting helpers
+├── evaluation/                     # KITTI analysis scripts + artifacts/ (.npy/.npz/.png) + previous_runs/
+├── features/                       # Background: monocular & KITTI feature scripts
+├── motion/                         # Background: monocular & KITTI geometry/depth/PnP scripts
+├── odometry/                       # Background: monocular & KITTI stereo VO pipelines
+├── camera/                         # Background: initial webcam/video inspection scripts
+└── datasets/                       # Local datasets (raw data excluded by .gitignore)
+```
+
+- `ros2_ws/src/oakd_vo/config/oakd_rgbd.yaml` is the config file loaded by `oakd_rgbd.launch.py` (`config/oakd/oakd_rgbd.yaml` is kept identical as a top-level reference).
+- Saved monocular/KITTI `.npy`, `.npz`, and `.png` outputs live in `evaluation/artifacts/` (with frozen baseline copies in `evaluation/previous_runs/`). Run those legacy scripts from the repo root so relative paths resolve.
+
+## Background & Scope
+
+- **Why monocular and KITTI folders exist:** They were used to prototype and validate ORB tracking, stereo depth, PnP/RANSAC, and pose accumulation before building the `oakd_vo` ROS 2 package.
+- **Data policy:** Raw datasets (`datasets/*` except `README.md`/`.gitkeep`), videos (`*.mp4`, `*.avi`), ROS bags (`*.bag`), ROS build folders (`build/`, `install/`, `log/`), editor backups (`*.save`), and Windows metadata sidecars are ignored by Git.
+- **Scope boundary:** Current milestone scope is **Visual Odometry only**. Mapping, loop closure, pose-graph optimization, and full SLAM belong to a later stage.

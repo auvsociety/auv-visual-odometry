@@ -3,8 +3,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # Load trajectories
-estimated = np.load("kitti_trajectory.npy")
-ground_truth = np.load("kitti_ground_truth.npy")
+estimated = np.load("evaluation/artifacts/kitti_trajectory.npy")
+ground_truth = np.load("evaluation/artifacts/kitti_ground_truth.npy")
 
 # Extract coordinates
 x_est, y_est, z_est = estimated.T

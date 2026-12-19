@@ -2,7 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # Load estimated camera positions
-trajectory = np.load("trajectory.npy")
+trajectory = np.load("evaluation/artifacts/trajectory.npy")
 
 # Extract X, Y and Z coordinates
 x = trajectory[:, 0]

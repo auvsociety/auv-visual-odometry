@@ -2,7 +2,7 @@
 import numpy as np
 
 # Load saved stereo VO results
-data = np.load("stereo_vo_results.npz")
+data = np.load("evaluation/artifacts/stereo_vo_results.npz")
 
 estimated = data["trajectory"]
 ground_truth = data["ground_truth"]

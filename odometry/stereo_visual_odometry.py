@@ -442,17 +442,17 @@ ground_truth_trajectory = np.asarray(
 rotation_history = np.asarray(rotation_history)
 
 np.save(
-    "stereo_trajectory.npy",
+    "evaluation/artifacts/stereo_trajectory.npy",
     estimated_trajectory
 )
 
 np.save(
-    "stereo_ground_truth.npy",
+    "evaluation/artifacts/stereo_ground_truth.npy",
     ground_truth_trajectory
 )
 
 np.savez(
-    "stereo_vo_results.npz",
+    "evaluation/artifacts/stereo_vo_results.npz",
     trajectory=estimated_trajectory,
     ground_truth=ground_truth_trajectory,
     rotations=rotation_history,

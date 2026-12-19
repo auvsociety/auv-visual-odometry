@@ -7,7 +7,7 @@ ORB_PATH = (
     "kitti_seq2_orb_baseline_20261211.npz"
 )
 
-SGBM_PATH = "stereo_sgbm_vo_results.npz"
+SGBM_PATH = "evaluation/artifacts/stereo_sgbm_vo_results.npz"
 
 
 def evaluate_method(path, name):

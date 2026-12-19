@@ -562,18 +562,18 @@ rotation_history = np.asarray(
 # Use separate filenames to protect the ORB baseline.
 
 np.save(
-    "stereo_sgbm_trajectory.npy",
+    "evaluation/artifacts/stereo_sgbm_trajectory.npy",
     estimated_trajectory
 )
 
 np.save(
-    "stereo_sgbm_ground_truth.npy",
+    "evaluation/artifacts/stereo_sgbm_ground_truth.npy",
     ground_truth_trajectory
 )
 
 
 np.savez(
-    "stereo_sgbm_vo_results.npz",
+    "evaluation/artifacts/stereo_sgbm_vo_results.npz",
 
     trajectory=estimated_trajectory,
 

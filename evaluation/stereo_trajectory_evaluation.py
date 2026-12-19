@@ -4,8 +4,8 @@ import matplotlib.pyplot as plt
 
 
 # Load metric trajectories
-estimated = np.load("stereo_trajectory.npy")
-ground_truth = np.load("stereo_ground_truth.npy")
+estimated = np.load("evaluation/artifacts/stereo_trajectory.npy")
+ground_truth = np.load("evaluation/artifacts/stereo_ground_truth.npy")
 
 assert estimated.shape == ground_truth.shape
 assert estimated.shape[1] == 3

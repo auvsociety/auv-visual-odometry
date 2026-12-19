@@ -167,6 +167,6 @@ print(len(trajectory))
 
 trajectory_array = np.array(trajectory).reshape(-1, 3)
 
-np.save("trajectory.npy", trajectory_array)
+np.save("evaluation/artifacts/trajectory.npy", trajectory_array)
 
 print("\nTrajectory saved successfully.")

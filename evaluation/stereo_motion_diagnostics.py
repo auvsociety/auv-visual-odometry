@@ -2,8 +2,8 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-estimated = np.load("stereo_trajectory.npy")
-ground_truth = np.load("stereo_ground_truth.npy")
+estimated = np.load("evaluation/artifacts/stereo_trajectory.npy")
+ground_truth = np.load("evaluation/artifacts/stereo_ground_truth.npy")
 
 # Movement between consecutive frames
 estimated_steps = np.diff(estimated, axis=0)

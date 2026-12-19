@@ -3,7 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import spearmanr
 
-data = np.load("stereo_vo_results.npz")
+data = np.load("evaluation/artifacts/stereo_vo_results.npz")
 
 depth_q25 = data["inlier_depth_q25"]
 depth_q75 = data["inlier_depth_q75"]

@@ -212,7 +212,7 @@ plt.show()
 
 # Save diagnostic data
 np.savez(
-    "relative_motion_results.npz",
+    "evaluation/artifacts/relative_motion_results.npz",
     rotation_errors=rotation_errors,
     translation_errors=translation_errors,
     match_counts=match_counts,

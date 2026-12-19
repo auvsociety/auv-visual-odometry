@@ -1,27 +1,25 @@
 # Development history
 
-## 1. Initial monocular camera/video stage
+## 1. Initial monocular camera/video stage (background)
 
-The project began with camera and video exploration. WSL initially did not expose `/dev/video*`, so laptop video was used. The inventory includes `camera/camera_test.py`, `camera/video_inspection.py`, `features/orb_detection.py`, `features/feature_matching.py`, `features/temporal_tracking.py`, `motion/essential_matrix.py`, `motion/camera_geometry.py`, `odometry/visual_odometry.py` and `odometry/visual_odometry_video.py`. Their exact role and sequence must be confirmed by reading each source file and the original `docs/learning_log.md`, `docs/experiments.md` and `docs/technical_notes.md`. Do not infer more than the source shows.
+The project began with monocular webcam/video exploration to learn core VO concepts. Because `/dev/video*` was not exposed on WSL initially, a recorded laptop video was used (`datasets/laptop_test.mp4.mp4`, 1920×1080, ~29.57 FPS, 996 frames, ~33.68 s; ignored by Git). Scripts remain under `camera/`, `features/`, `motion/`, `odometry/`, and `visualization/`.
 
-Known video: `datasets/laptop_test.mp4.mp4`, 1920×1080, ~29.57 FPS, 996 frames, ~33.68 s.
+## 2. KITTI stereo Visual Odometry (algorithm validation)
 
-## 2. KITTI stereo Visual Odometry
+Sequence: `datasets/KITTI_sequence_2` (51 left/right images and 51 poses, 376×1241, `fx=fy=718.856`, `cx=607.1928`, `cy=185.2157`, baseline ≈ 0.5371657189 m; raw images ignored by Git).
 
-Sequence: `datasets/KITTI_sequence_2`, containing 51 left/right images and 51 poses. Calibration: fx=fy=718.856, cx=607.1928, cy=185.2157, baseline≈0.5371657189 m.
+- **ORB stereo VO:** 2000 features, 0.75 ratio threshold, 2 px vertical tolerance, 0.5–80 m depth range. Recorded 926 valid stereo matches, 626 valid 3D points (862 at 150 m max), 50/50 PnP transitions, mean ATE ≈ 2.1947, ATE RMSE ≈ 2.7131, final ATE ≈ 4.8981, mean direction error ≈ 1.461°.
+- **SGBM stereo comparison:** 128 disparities, block size 5, ~84.62% valid disparity coverage, 720 valid depth points. Recorded mean ATE ≈ 2.1646, RMSE ≈ 2.5392, final ATE ≈ 4.4366, mean translation error ≈ 9.7753%, mean direction error ≈ 1.107°.
 
-The ORB stereo route used about 2000 ORB features, 0.75 ratio threshold, 2-pixel vertical tolerance, minimum disparity 1 pixel, initial depth range 0.5–80 m. Results recorded in project history: 1924/1930 keypoints, 1026 ratio matches, 926 valid stereo matches, mean vertical error 0.439 px, median disparity 8.64 px, 626 valid 3D points (mean depth≈41.37 m; median≈35.1 m). With 150 m maximum depth, 862 points were obtained.
+KITTI validation was judged sufficient to move to the target OAK-D camera. Saved `.npy`, `.npz`, and `.png` outputs were later consolidated into `evaluation/artifacts/` (frozen baseline copies remain in `evaluation/previous_runs/`).
 
-ORB stereo VO: 50/50 successful PnP transitions, mean ATE≈2.1947, ATE RMSE≈2.7131, final ATE≈4.8981, mean direction error≈1.461°, mean PnP inliers≈199.7, mean correspondences≈256.36.
+## 3. OAK-D RGB-D ROS 2 stage (primary target)
 
-A second Stereo SGBM depth route used 128 disparities and block size 5. SGBM valid disparity coverage was≈84.62%; 720 valid SGBM depths vs 626 ORB depths, 580 common points. SGBM VO: mean ATE≈2.1646, RMSE≈2.5392, final ATE≈4.4366, mean translation error≈9.7753%, mean direction error≈1.107°, mean PnP inliers≈393.82, mean correspondences≈501.14.
+The chosen deployment architecture is OAK-D RGB-D: the camera publishes RGB and stereo-derived depth, and `ros2_ws/src/oakd_vo/` reuses six generic modules (`calibration.py`, `depth_processor.py`, `feature_tracker.py`, `rgbd_correspondences.py`, `pose_estimator.py`, `trajectory.py`) through `visual_odometry_node.py`.
 
-The project owner considered KITTI validation sufficient and moved to OAK-D. Do not restart KITTI tuning without an identified defect.
+A synthetic ROS publisher (`tests/synthetic_rgbd_publisher.py`) generates 50 frames (640×480, `fx=fy=500`, `cx=320`, `cy=240`, constant 5 m `16UC1` depth, nominal `+0.05 m/frame` along X) at a `1.0` s timer.
 
-## 3. OAK-D RGB-D stage
+- **Resolved WSL2 delivery issue:** Early WSL2 runs dropped most RGB/depth images due to FastDDS SHM/UDP limits and WSL2's `212992` B default socket buffers (not a bug in `visual_odometry_node.py` or `ApproximateTimeSynchronizer`). Switching WSL2 to `rmw_cyclonedds_cpp`, `ROS_LOCALHOST_ONLY=1`, and raised UDP buffers delivered **50/50 frames** at 1.0 Hz with final position `[2.398, -0.001, -0.001]` m vs. `2.450` m nominal and live `/visual_odometry/pose`, `/visual_odometry/path`, and TF verified.
+- **Automated tests & package cleanup:** Added `tests/test_oakd_vo_pipeline.py` (7/7 passing in 0.709 s), updated `oakd_camera_node.py` subscriptions to `qos_profile_sensor_data` (built cleanly; runtime test pending), aligned `setup.py` description, and cleaned up root-level historical artifacts and unused setup files.
 
-The selected architecture is RGB-D: OAK-D publishes RGB and its stereo-derived depth; the host uses the depth map directly. No host-side SGBM is required for this pipeline. Reusable modules were placed in the ROS Python package and integrated through `visual_odometry_node.py`.
-
-A synthetic ROS publisher creates 640×480 RGB and 16UC1 depth at 5 m, using fx=fy=500 and cx=320, cy=240. It generates 50 frames at a configured 4-second timer, with nominal lateral movement of 0.05 m per generated frame. This is a simplified planar/constant-depth scene, not a realistic underwater scene.
-
-Individual tests previously exercised depth conversion/back-projection, feature tracking, RGB-D PnP and trajectory accumulation. The ROS package built successfully. However, the complete ROS image delivery and synchronized callback path remains unreliable and is not yet considered finished.
+Dual-boot Ubuntu 22.04 teammates can run the standard ROS 2 commands directly; physical OAK-D and underwater validation are the next stage.

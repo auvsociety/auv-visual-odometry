@@ -13,7 +13,6 @@ This catalogue includes the inventoried scripts reported from the working tree. 
 
 | File | Likely responsibility | Stage |
 |---|---|---|
-| `depth_processor.py` | Historical placeholder; the active implementation is in `ros2_ws/src/oakd_vo/oakd_vo/depth_processor.py`. | Not used by the current OAK-D package |
 
 ## `features/` — detection, matching and tracking
 
@@ -123,6 +122,8 @@ This catalogue includes the inventoried scripts reported from the working tree. 
 ## Recorded root-level experiment artifacts
 
 The working tree inventory included:
+
+#(moved to evaluation/artifacts/)
 
 - `kitti_ground_truth.npy`
 - `kitti_trajectory.npy`

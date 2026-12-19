@@ -157,10 +157,10 @@ ground_truth_trajectory = np.array(
     ground_truth_trajectory
 )
 
-np.save("kitti_trajectory.npy", trajectory)
+np.save("evaluation/artifacts/kitti_trajectory.npy", trajectory)
 
 np.save(
-    "kitti_ground_truth.npy",
+    "evaluation/artifacts/kitti_ground_truth.npy",
     ground_truth_trajectory
 )
 

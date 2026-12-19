@@ -42,8 +42,8 @@ def align_trajectories(estimated, ground_truth):
 
 
 # Load trajectories
-estimated = np.load("kitti_trajectory.npy")
-ground_truth = np.load("kitti_ground_truth.npy")
+estimated = np.load("evaluation/artifacts/kitti_trajectory.npy")
+ground_truth = np.load("evaluation/artifacts/kitti_ground_truth.npy")
 
 # Align
 aligned, scale, R, translation = align_trajectories(
